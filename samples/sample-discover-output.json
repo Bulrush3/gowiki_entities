@@ -1,0 +1,29 @@
+[
+  {
+    "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+    "abstract": "Large pre-trained language models store factual knowledge in their parameters, and achieve state-of-the-art results when fine-tuned on downstream NLP tasks. However, their ability to access and precisely manipulate knowledge is still limited.",
+    "authors": ["Patrick Lewis", "Ethan Perez", "Aleksandra Piktus"],
+    "arxiv_id": "2005.11401",
+    "arxiv_url": "https://arxiv.org/abs/2005.11401",
+    "year": 2020,
+    "category": "cs.CL"
+  },
+  {
+    "title": "Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection",
+    "abstract": "Despite their remarkable capabilities, large language models (LLMs) often produce responses containing factual inaccuracies due to their sole reliance on the parametric knowledge they encapsulate.",
+    "authors": ["Akari Asai", "Zeqiu Wu", "Yizhong Wang"],
+    "arxiv_id": "2310.11511",
+    "arxiv_url": "https://arxiv.org/abs/2310.11511",
+    "year": 2023,
+    "category": "cs.CL"
+  },
+  {
+    "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+    "abstract": "Open-domain question answering relies on efficient passage retrieval to select candidate contexts, where traditional sparse vector space models, such as TF-IDF or BM25, are the de facto method.",
+    "authors": ["Vladimir Karpukhin", "Barlas Oguz", "Sewon Min"],
+    "arxiv_id": "2004.04906",
+    "arxiv_url": "https://arxiv.org/abs/2004.04906",
+    "year": 2020,
+    "category": "cs.CL"
+  }
+]

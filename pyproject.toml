@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gowiki"
+version = "0.1.0"
+description = "CLI-only Phase 0/1 knowledge wiki agent (Gemini Flash fork of AutoSci/OmegaWiki)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "typer>=0.12",
+    "rich>=13",
+    "langchain-openai>=0.1",   # ChatOpenAI через Cloud.ru Foundation Models
+    "langchain-core>=0.2",
+    "pydantic>=2.0",
+    "python-dotenv>=1.0",
+    "PyYAML>=6.0",
+    "feedparser>=6.0",
+    "httpx>=0.27",
+    "arxiv>=2.1",
+    "pymupdf>=1.24",          # PDF text extraction
+    "markdown-it-py>=3.0",
+    "rich-argparse>=1.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "mypy>=1.9", "ruff>=0.4"]
+
+[project.scripts]
+gowiki = "gowiki.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true

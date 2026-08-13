@@ -1,0 +1,287 @@
+domains:
+  general:
+    - slug: gradient-descent
+      title: "Gradient Descent"
+      summary: "Family of first-order optimization algorithms that iteratively update parameters in the direction opposite to the loss gradient"
+    - slug: backpropagation
+      title: "Backpropagation"
+      summary: "Algorithm that efficiently computes gradients of all parameters in a neural network using the chain rule"
+    - slug: regularization
+      title: "Regularization"
+      summary: "Family of techniques to prevent overfitting, including L1/L2 regularization, dropout, and early stopping"
+    - slug: cross-validation
+      title: "Cross-Validation"
+      summary: "Method of splitting data into train/validation sets to evaluate model generalization"
+    - slug: optimization
+      title: "Optimization"
+      summary: "Methodology for minimizing loss functions in ML, including SGD, Adam, and other optimizers"
+
+  NLP:
+    - slug: transformer
+      title: "Transformer"
+      summary: "Self-attention-based sequence modeling architecture that replaced RNNs as the dominant NLP paradigm"
+    - slug: attention-mechanism
+      title: "Attention Mechanism"
+      summary: "Mechanism allowing models to dynamically focus on different parts of the input when producing each output element"
+    - slug: recurrent-neural-networks
+      title: "Recurrent Neural Networks"
+      summary: "Neural network architecture that processes sequential data through hidden states; largely superseded by Transformers"
+    - slug: word-embeddings
+      title: "Word Embeddings"
+      summary: "Representation learning approach that maps discrete tokens into continuous vector spaces (Word2Vec, GloVe, FastText)"
+    - slug: sequence-to-sequence
+      title: "Sequence-to-Sequence Models"
+      summary: "Encoder-decoder architecture for mapping variable-length inputs to variable-length outputs (translation, summarization)"
+    - slug: language-model
+      title: "Language Model"
+      summary: "Model that learns the probability distribution over text; foundational to GPT, BERT, and modern LLMs"
+    - slug: tokenization
+      title: "Tokenization"
+      summary: "Process of splitting text into subword units (BPE, WordPiece, SentencePiece) that serve as model inputs"
+    - slug: pre-training
+      title: "Pre-training"
+      summary: "Training paradigm that learns general representations on large unlabeled corpora before task-specific fine-tuning"
+    - slug: fine-tuning
+      title: "Fine-tuning"
+      summary: "Adapting a pre-trained model to a specific downstream task by continuing training on labeled data"
+    - slug: retrieval-augmented-generation
+      title: "Retrieval-Augmented Generation"
+      summary: "Paradigm combining parametric LLM knowledge with non-parametric retrieval from an external corpus at inference time"
+    - slug: dense-retrieval
+      title: "Dense Retrieval"
+      summary: "Retrieval approach using dense vector representations (bi-encoders) and approximate nearest-neighbor search"
+    - slug: sparse-retrieval
+      title: "Sparse Retrieval"
+      summary: "Retrieval approach using sparse term-based representations (TF-IDF, BM25) with exact keyword matching"
+    - slug: named-entity-recognition
+      title: "Named Entity Recognition"
+      summary: "Task of identifying and classifying named entities (persons, organizations, locations) in text"
+    - slug: question-answering
+      title: "Question Answering"
+      summary: "NLP task of producing an answer given a question, optionally with a supporting context passage"
+
+  CV:
+    - slug: convolutional-neural-networks
+      title: "Convolutional Neural Networks"
+      summary: "Neural network architecture using convolution operations to extract spatial feature hierarchies from images"
+    - slug: residual-connections
+      title: "Residual Connections"
+      summary: "Skip connections that add input directly to layer output, mitigating vanishing gradients in deep networks"
+    - slug: batch-normalization
+      title: "Batch Normalization"
+      summary: "Technique that normalizes intermediate activations over mini-batches to accelerate training"
+    - slug: generative-adversarial-networks
+      title: "Generative Adversarial Networks"
+      summary: "Framework of adversarially trained generator and discriminator for realistic data synthesis"
+    - slug: data-augmentation
+      title: "Data Augmentation"
+      summary: "Technique of applying transformations to training data to increase diversity and reduce overfitting"
+    - slug: image-classification
+      title: "Image Classification"
+      summary: "Visual task of assigning images to predefined categories"
+
+  RL:
+    - slug: markov-decision-process
+      title: "Markov Decision Process"
+      summary: "Mathematical framework for RL defining states, actions, transitions, and rewards"
+    - slug: policy-gradient
+      title: "Policy Gradient Methods"
+      summary: "Family of RL algorithms that directly optimize the policy function via gradient ascent on expected return"
+    - slug: q-learning
+      title: "Q-Learning"
+      summary: "Model-free RL algorithm that learns a state-action value function (Q-function) via temporal-difference updates"
+    - slug: reward-shaping
+      title: "Reward Shaping"
+      summary: "Technique of designing auxiliary reward signals to guide RL agent learning toward desired behavior"
+
+  ML:
+    - slug: supervised-learning
+      title: "Supervised Learning"
+      summary: "Learning paradigm where models are trained on labeled input-output pairs to learn a mapping function"
+    - slug: unsupervised-learning
+      title: "Unsupervised Learning"
+      summary: "Learning paradigm that discovers structure in unlabeled data through clustering, dimensionality reduction, or generation"
+    - slug: transfer-learning
+      title: "Transfer Learning"
+      summary: "Reusing knowledge from one task or domain to improve learning on a related target task"
+    - slug: meta-learning
+      title: "Meta-Learning"
+      summary: "Learning-to-learn paradigm where models are trained to rapidly adapt to new tasks with few examples"
+    - slug: contrastive-learning
+      title: "Contrastive Learning"
+      summary: "Self-supervised approach that learns representations by pulling similar pairs together and pushing dissimilar pairs apart"
+    - slug: knowledge-distillation
+      title: "Knowledge Distillation"
+      summary: "Technique of training a smaller student model to mimic the outputs of a larger teacher model"
+
+  RAG:
+    - slug: retrieval-augmented-generation
+      title: "Retrieval-Augmented Generation"
+      summary: "Paradigm combining parametric LLM knowledge with non-parametric retrieval from an external corpus at inference time"
+    - slug: dense-retrieval
+      title: "Dense Retrieval"
+      summary: "Retrieval approach using dense vector representations and ANN search (DPR, FAISS, Contriever)"
+    - slug: sparse-retrieval
+      title: "Sparse Retrieval"
+      summary: "Term-based retrieval using TF-IDF or BM25; efficient and interpretable but limited semantic matching"
+    - slug: hybrid-retrieval
+      title: "Hybrid Retrieval"
+      summary: "Combination of dense and sparse retrieval signals, often via score fusion (RRF, linear interpolation)"
+    - slug: vector-database
+      title: "Vector Database"
+      summary: "Specialized storage system for embedding vectors with efficient ANN search (Pinecone, Weaviate, Chroma, Qdrant)"
+    - slug: bi-encoder
+      title: "Bi-Encoder"
+      summary: "Dual-encoder retrieval architecture where query and passage are encoded independently; enables fast ANN search"
+    - slug: cross-encoder
+      title: "Cross-Encoder"
+      summary: "Reranking architecture where query and passage are encoded jointly; more accurate but slower than bi-encoder"
+    - slug: chunking
+      title: "Chunking"
+      summary: "Strategy for splitting documents into retrievable passages (fixed-size, semantic, recursive, hierarchical)"
+    - slug: reranking
+      title: "Reranking"
+      summary: "Second-stage retrieval that rescores an initial candidate set using a more expensive cross-encoder model"
+    - slug: self-rag
+      title: "Self-RAG"
+      summary: "RAG variant where the model learns to decide when to retrieve, what to retrieve, and how to use retrieved passages"
+
+  PM:
+    - slug: process-mining
+      title: "Process Mining"
+      summary: "Family of techniques for discovering, analyzing, and improving real processes based on event log data"
+    - slug: event-log
+      title: "Event Log"
+      summary: "Structured collection of process execution events, typically containing case ID, activity name, timestamp, and optional attributes"
+    - slug: case-id
+      title: "Case ID"
+      summary: "Identifier that groups events belonging to the same process instance or trace"
+    - slug: activity
+      title: "Activity"
+      summary: "Named step or task in a process whose execution is recorded in an event log"
+    - slug: trace
+      title: "Trace"
+      summary: "Ordered sequence of events or activities corresponding to one completed or ongoing process instance"
+    - slug: variant
+      title: "Variant"
+      summary: "Unique activity sequence representing one distinct execution pattern observed across traces in an event log"
+    - slug: process-discovery
+      title: "Process Discovery"
+      summary: "Task of automatically deriving a process model from event log data without using a predefined model"
+    - slug: alpha-algorithm
+      title: "Alpha Algorithm"
+      summary: "Classic process discovery algorithm that infers causal relations between activities from directly-follows patterns in event logs"
+    - slug: heuristic-miner
+      title: "Heuristic Miner"
+      summary: "Process discovery algorithm that uses frequency and dependency measures to construct robust models from noisy real-life logs"
+    - slug: inductive-miner
+      title: "Inductive Miner"
+      summary: "Recursive process discovery algorithm that produces sound block-structured process models from event logs"
+    - slug: directly-follows-graph
+      title: "Directly-Follows Graph"
+      summary: "Graph representation where edges connect activities that are observed consecutively in traces"
+    - slug: process-model
+      title: "Process Model"
+      summary: "Formal or semi-formal representation of process behavior, such as a Petri net, BPMN model, or process tree"
+    - slug: petri-net
+      title: "Petri Net"
+      summary: "Mathematical modeling formalism using places, transitions, and tokens to represent concurrent process behavior"
+    - slug: workflow-net
+      title: "Workflow Net"
+      summary: "Special class of Petri net tailored to model end-to-end workflow processes with unique start and end places"
+    - slug: process-tree
+      title: "Process Tree"
+      summary: "Hierarchical process representation using operators such as sequence, choice, parallelism, and loop"
+    - slug: bpmn
+      title: "BPMN"
+      summary: "Business Process Model and Notation, a graphical standard for modeling business workflows and decision logic"
+    - slug: conformance-checking
+      title: "Conformance Checking"
+      summary: "Task of comparing observed behavior in an event log against a reference process model to detect deviations"
+    - slug: token-replay
+      title: "Token Replay"
+      summary: "Conformance checking technique that replays traces on a Petri net and measures missing or remaining tokens"
+    - slug: alignments
+      title: "Alignments"
+      summary: "Optimal matching between log traces and model behavior used for precise conformance checking and diagnostics"
+    - slug: fitness
+      title: "Fitness"
+      summary: "Quality metric indicating how well a process model can reproduce the behavior observed in an event log"
+    - slug: precision
+      title: "Precision"
+      summary: "Quality metric indicating how much extra behavior a process model allows beyond what is observed in the event log"
+    - slug: generalization
+      title: "Generalization"
+      summary: "Quality criterion measuring whether a discovered process model can reasonably handle unseen but likely future behavior"
+    - slug: simplicity
+      title: "Simplicity"
+      summary: "Quality criterion favoring process models that explain observed behavior with minimal structural complexity"
+    - slug: enhancement
+      title: "Enhancement"
+      summary: "Process mining task of extending or improving an existing process model using information extracted from event logs"
+    - slug: performance-analysis
+      title: "Performance Analysis"
+      summary: "Analysis of process execution times, waiting times, bottlenecks, and throughput using timestamped event logs"
+    - slug: bottleneck-analysis
+      title: "Bottleneck Analysis"
+      summary: "Technique for identifying activities or transitions that cause delays, congestion, or reduced process throughput"
+    - slug: organizational-mining
+      title: "Organizational Mining"
+      summary: "Analysis of resource interactions, handovers, teams, and social structures derived from process execution data"
+    - slug: resource
+      title: "Resource"
+      summary: "Person, system, or organizational unit responsible for executing a recorded activity in a process"
+    - slug: handover-of-work
+      title: "Handover of Work"
+      summary: "Organizational mining concept capturing how responsibility for cases passes between resources"
+    - slug: social-network-mining
+      title: "Social Network Mining"
+      summary: "Extraction of collaboration and interaction networks between resources from event log data"
+    - slug: event-abstraction
+      title: "Event Abstraction"
+      summary: "Transformation of low-level event data into higher-level business activities to improve interpretability of mined models"
+    - slug: log-filtering
+      title: "Log Filtering"
+      summary: "Preprocessing step that removes infrequent, incomplete, noisy, or irrelevant traces and events from an event log"
+    - slug: noise
+      title: "Noise"
+      summary: "Irregular, erroneous, or infrequent behavior in event logs that can distort process discovery and conformance analysis"
+    - slug: concept-drift
+      title: "Concept Drift"
+      summary: "Phenomenon where process behavior changes over time, causing previously discovered models to become outdated"
+    - slug: object-centric-process-mining
+      title: "Object-Centric Process Mining"
+      summary: "Process mining paradigm that models interactions among multiple business objects instead of assuming a single case notion"
+    - slug: ocel
+      title: "OCEL"
+      summary: "Object-Centric Event Log standard for representing events linked to multiple objects and their relationships"
+    - slug: temporal-profile
+      title: "Temporal Profile"
+      summary: "Model of expected time differences between activity pairs used for performance monitoring and deviation detection"
+    - slug: throughput-time
+      title: "Throughput Time"
+      summary: "Total elapsed time required for a case to move from process start to completion"
+    - slug: waiting-time
+      title: "Waiting Time"
+      summary: "Time interval during which a case is idle between consecutive activities in a process"
+    - slug: sojourn-time
+      title: "Sojourn Time"
+      summary: "Time spent by a case within a specific activity or process stage, often used in performance analysis"
+    - slug: process-animation
+      title: "Process Animation"
+      summary: "Visual replay of event log executions on top of a process model to illustrate flow frequencies and timing dynamics"
+    - slug: root-cause-analysis
+      title: "Root Cause Analysis"
+      summary: "Analytical approach for identifying factors associated with deviations, delays, or undesired outcomes in process execution"
+    - slug: predictive-process-monitoring
+      title: "Predictive Process Monitoring"
+      summary: "Use of historical event log data to predict future process outcomes such as remaining time, next activity, or risk"
+    - slug: next-activity-prediction
+      title: "Next Activity Prediction"
+      summary: "Predictive task of estimating the most likely upcoming activity in an ongoing process case"
+    - slug: remaining-time-prediction
+      title: "Remaining Time Prediction"
+      summary: "Predictive task of estimating how much time is left before an ongoing case completes"
+    - slug: compliance-monitoring
+      title: "Compliance Monitoring"
+      summary: "Use of process mining techniques to verify whether process executions follow business rules, regulations, or internal policies"

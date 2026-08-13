@@ -1,0 +1,26 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.env
+*.log
+.DS_Store
+wiki/graph/edges.jsonl
+wiki/graph/citations.jsonl
+.checkpoints/
+raw/tmp/*
+!raw/tmp/.gitkeep
+raw/discovered/*
+!raw/discovered/.gitkeep
+
+# Данные базы знаний ЦК PM. Внутренние документы: origin смотрит наружу,
+# поэтому в репозиторий они попадать не должны ни при каком `git add .`.
+originals/
+wiki/
+Соединенная база по ЦК PM.md
+Глоссарий.md
+FAQ*.md

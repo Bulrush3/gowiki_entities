@@ -1,0 +1,249 @@
+# entities.yaml — Контракт сущностей базы знаний ЦК PM.
+#
+# Атрибуты поля:
+#   type           str | int | float | bool | date | enum | object | link
+#                  | list_str | list_int | list_link | list_object
+#   required       обязательное поле (по умолчанию false)
+#   default        значение, которое подставит `lint --fix`
+#   range          [min, max] для int / float
+#   values         [...] для enum
+#   to             вид сущности (или список видов) для link / list_link
+#   required_when  { другое_поле: значение } — условная обязательность
+#
+# `terminal: true` — сущность не порождает исходящих ссылок (правило обратных
+# ссылок из xref.yaml к ней не применяется).
+#
+# ---------------------------------------------------------------------------
+# Модель выведена из содержимого базы (175 документов), а не из общих
+# соображений. Она делится на два слоя:
+#
+#   Слой 1 — ОТЧЁТНЫЙ (119 документов). Отчёты о PM-исследованиях написаны по
+#   жёсткой форме, поэтому эти сущности достаются из полей шаблона
+#   детерминированно:
+#       documents, studies, processes, data_sources, tools, findings
+#
+#   Слой 2 — СПРАВОЧНЫЙ (56 документов + глоссарий). Свободный текст:
+#   методологии, описания инструментов, обучение, обзоры:
+#       terms, inefficiency_types, methods, methodologies, topics
+#
+# Мост между слоями — findings.inefficiency_types: конкретная находка аудита
+# связывается с типом неэффективности из методологии. Без этого разделения
+# нельзя одновременно отвечать на «какие отклонения были в процессе X»
+# (нужна конкретика) и «в каких процессах встречалась зацикленность»
+# (нужна агрегация).
+# ---------------------------------------------------------------------------
+
+
+# ===========================================================================
+# СЛОЙ 1 — ОТЧЁТНЫЙ
+# ===========================================================================
+
+documents:
+  # Исходный документ базы знаний целиком. Один документ может содержать
+  # несколько блоков-исследований (в базе встречается до 4).
+  dir: wiki/documents/
+  fields:
+    title:         { type: str, required: true }
+    slug:          { type: str, required: true }
+    doc_kind:
+      type: enum
+      values: [study_report, methodology, tool_description, training,
+               world_experience, org_info]
+      required: true
+      default: study_report
+    source_file:   { type: str }                     # имя файла в оригинальной БЗ
+    topic:         { type: link, to: topics }        # узел онтологии из имени файла
+    tags:          { type: list_str, required: true, default: [] }
+    date_added:    { type: date }
+    summary:       { type: str }
+
+studies:
+  # Одно PM-исследование одного процесса — блок «## Блок по процессу» внутри
+  # документа. Единица анализа: у одного процесса их может быть несколько
+  # (повторные проверки).
+  dir: wiki/studies/
+  fields:
+    title:            { type: str, required: true }
+    slug:             { type: str, required: true }
+    process:          { type: link, to: processes, required: true }
+    source_document:  { type: link, to: documents }
+    km_code:          { type: str }                  # код проверки, напр. КМ-99-10001
+    period:           { type: str }                  # «с 01.04.2024 по 31.12.2024»
+    data_description: { type: str }                  # раздел «Описание данных»
+    data_quality:     { type: str }                  # «Оценка качества данных лога»
+    activities:       { type: list_str, default: [] } # «Этапы (операции)»
+    dashboard_url:    { type: str }
+    tags:             { type: list_str, required: true, default: [] }
+    date_added:       { type: date }
+
+processes:
+  # Бизнес-процесс или клиентский путь банка (П3435, П2928). В базе — 164 шт.
+  dir: wiki/processes/
+  fields:
+    title:       { type: str, required: true }
+    slug:        { type: str, required: true }
+    code:        { type: str, required: true }       # П3435
+    kind:
+      type: enum
+      values: [process, customer_journey]
+      required: true
+      default: process
+    description: { type: str }
+    tags:        { type: list_str, required: true, default: [] }
+
+data_sources:
+  # Откуда брали логи. В шаблоне отчёта это две строки — «АС» (система) и
+  # «Реплика» (конкретная витрина с ключом); здесь они различаются полем kind.
+  # Отвечает на типовой вопрос из FAQ: «какие источники данных использовались
+  # при анализе процесса ...».
+  dir: wiki/data_sources/
+  fields:
+    title:     { type: str, required: true }
+    slug:      { type: str, required: true }
+    kind:
+      type: enum
+      values: [system, replica, other]
+      required: true
+      default: replica
+    system:    { type: str }                          # к какой АС относится реплика
+    table:     { type: str }                          # витрина / таблица
+    key_field: { type: str }                          # ключ связи, напр. case_id
+    tags:      { type: list_str, required: true, default: [] }
+
+tools:
+  # Чем проводили исследование. Обязательное поле каждого отчёта.
+  dir: wiki/tools/
+  fields:
+    title:       { type: str, required: true }
+    slug:        { type: str, required: true }
+    kind:
+      type: enum
+      values: [platform, library, framework, modeling, spreadsheet, other]
+      required: true
+      default: other
+    aliases:     { type: list_str, default: [] }      # «Платформа PM от Сбер» ≡ SberPM
+    description: { type: str }
+    tags:        { type: list_str, required: true, default: [] }
+
+findings:
+  # Конкретное отклонение, выявленное в конкретном исследовании — содержимое
+  # поля «Типы отклонений». Это НЕ термин: текст уникален для каждой проверки.
+  # Обобщение живёт в inefficiency_types.
+  dir: wiki/findings/
+  fields:
+    title:              { type: str, required: true }
+    slug:               { type: str, required: true }
+    study:              { type: link, to: studies, required: true }
+    process:            { type: link, to: processes }
+    inefficiency_types: { type: list_link, to: inefficiency_types, default: [] }
+    description:        { type: str }
+    regulation:         { type: str }                 # нарушенная норма, напр. ФЗ-230
+    tags:               { type: list_str, required: true, default: [] }
+
+
+# ===========================================================================
+# СЛОЙ 2 — СПРАВОЧНЫЙ
+# ===========================================================================
+
+terms:
+  # Глоссарий ЦК PM: 126 терминов, у большинства в скобках указаны синонимы —
+  # они попадают в aliases и обеспечивают связь русского термина с английским
+  # («Проверка соответствия» ↔ «Conformance Checking»), которую сравнением
+  # строк получить нельзя.
+  #
+  # status: glossary  — термин из утверждённого глоссария
+  #         candidate — встретился в документах, но в глоссарии отсутствует;
+  #                     готовый список кандидатов на пополнение глоссария
+  dir: wiki/terms/
+  terminal: true
+  fields:
+    title:      { type: str, required: true }
+    slug:       { type: str, required: true }
+    aliases:    { type: list_str, default: [] }
+    definition: { type: str }
+    section:    { type: str }                         # раздел глоссария
+    status:
+      type: enum
+      values: [glossary, candidate, historical]
+      required: true
+      default: glossary
+    tags:       { type: list_str, required: true, default: [] }
+
+inefficiency_types:
+  # Справочник типов неэффективностей: зацикленность, узкое место, долгий цикл,
+  # обратные потоки и т.д. Источник — методологические документы и раздел 7
+  # глоссария. Именно к этим типам классифицируются находки из отчётов.
+  dir: wiki/inefficiency_types/
+  fields:
+    title:      { type: str, required: true }
+    slug:       { type: str, required: true }
+    aliases:    { type: list_str, default: [] }
+    definition: { type: str }
+    category:
+      type: enum
+      values: [loop, bottleneck, duration, sequence, manual,
+               compliance, data_quality, variability, other]
+      required: true
+      default: other
+    detected_by:     { type: list_link, to: methods, default: [] }
+    source_document: { type: link, to: documents }
+    tags:            { type: list_str, required: true, default: [] }
+
+methods:
+  # Методы, алгоритмы и нотации: Alpha, Inductive Miner, Token Replay,
+  # Alignments, сети Петри, BPMN, DFG.
+  #
+  # ВНИМАНИЕ: в отчётах методы практически не упоминаются — аудиторы пишут,
+  # каким инструментом пользовались, а не каким алгоритмом. Это справочный
+  # слой; связи «исследование → метод» из отчётов ожидать не стоит.
+  dir: wiki/methods/
+  fields:
+    title:      { type: str, required: true }
+    slug:       { type: str, required: true }
+    kind:
+      type: enum
+      values: [discovery, conformance, enhancement, prediction,
+               clustering, notation, other]
+      required: true
+      default: other
+    aliases:    { type: list_str, default: [] }
+    definition: { type: str }
+    tags:       { type: list_str, required: true, default: [] }
+
+methodologies:
+  # CRISP-DM, PM², Lifecycle, Celonis Methodology — со стадиями.
+  # Мария на встрече отметила отдельно: методологическая часть базы содержит
+  # определения того, что считается неэффективностью.
+  dir: wiki/methodologies/
+  fields:
+    title:       { type: str, required: true }
+    slug:        { type: str, required: true }
+    aliases:     { type: list_str, default: [] }
+    stages:      { type: list_str, default: [] }
+    description: { type: str }
+    tags:        { type: list_str, required: true, default: [] }
+
+procedures:
+  # Регламентные знания из FAQ: как провести исследование, где взять шаблон
+  # отчёта, куда его разместить, в какие сроки, к кому обращаться.
+  # Этого нет ни в глоссарии, ни в отчётах — только в FAQ.
+  dir: wiki/procedures/
+  fields:
+    title:           { type: str, required: true }
+    slug:            { type: str, required: true }
+    question:        { type: str }
+    section:         { type: str }
+    source_document: { type: link, to: documents }
+    tags:            { type: list_str, required: true, default: [] }
+
+topics:
+  # Узлы онтологии ЦК PM. Берутся из имени файла детерминированно: во всех 175
+  # документах вторая часть имени — это узел онтологии («Поиск_данных»,
+  # «Платформа_PM_от_Сбер», «Матрица_PM»). Извлекать их моделью не нужно.
+  dir: wiki/topics/
+  fields:
+    title:        { type: str, required: true }
+    slug:         { type: str, required: true }
+    path:         { type: str }                       # полный путь в онтологии
+    parent_topic: { type: link, to: topics }
+    tags:         { type: list_str, required: true, default: [] }

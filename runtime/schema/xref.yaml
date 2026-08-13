@@ -1,0 +1,79 @@
+# xref.yaml — Контракт двусторонних ссылок.
+#
+# Если сущность A ставит ссылку на сущность B, на стороне B требуется обратное
+# обновление. Каждое правило описывает:
+#
+#   forward.kind                     вид сущности-источника
+#   forward.<frontmatter_field |     где живёт прямая ссылка:
+#            body_section       |       поле frontmatter, ИЛИ
+#            edge_type>                 секция тела ('*' — любая), ИЛИ
+#                                       тип связи графа
+#   forward.target                   вид сущности-цели
+#
+#   reverse.kind                     вид цели (совпадает с forward.target)
+#   reverse.<frontmatter_field |     куда пишется обратная ссылка
+#            body_section>
+#   reverse.action                   append_slug | append_record
+#
+# Сущности из terminal_targets обратных ссылок не требуют.
+#
+# ---------------------------------------------------------------------------
+# Правил намеренно немного. Основные отношения модели (исследование → процесс,
+# находка → исследование) хранятся как поля frontmatter и проецируются в граф
+# автоматически — см. research_wiki.py::project_frontmatter_edges. Дублировать
+# их здесь не нужно. Обратные ссылки описаны только там, где страница-цель
+# должна показывать список ссылающихся: процесс перечисляет свои проверки,
+# тип неэффективности — где встречался, инструмент — где применялся.
+# ---------------------------------------------------------------------------
+
+rules:
+
+  # Процесс показывает, какие исследования по нему проводились.
+  # Ради этого списка и нужна обратная ссылка: у одного процесса бывает
+  # несколько проверок, и увидеть их все — типовой запрос аудитора.
+  - forward: { kind: studies,   frontmatter_field: process, target: processes }
+    reverse: { kind: processes, body_section: "Исследования", action: append_slug }
+
+  # Находка видна на странице своего исследования.
+  - forward: { kind: findings,  frontmatter_field: study,   target: studies }
+    reverse: { kind: studies,   body_section: "Находки",     action: append_slug }
+
+  # Процесс показывает найденные в нём отклонения.
+  - forward: { kind: findings,  frontmatter_field: process, target: processes }
+    reverse: { kind: processes, body_section: "Находки",     action: append_slug }
+
+  # Тип неэффективности собирает все конкретные случаи — это и есть ответ на
+  # вопрос «в каких процессах встречалась зацикленность».
+  - forward: { kind: findings,  frontmatter_field: inefficiency_types,
+               target: inefficiency_types }
+    reverse: { kind: inefficiency_types, body_section: "Случаи",
+               action: append_slug }
+
+  # Тип неэффективности → метод выявления и обратно.
+  - forward: { kind: inefficiency_types, frontmatter_field: detected_by,
+               target: methods }
+    reverse: { kind: methods, body_section: "Выявляет", action: append_slug }
+
+  # Документ показывает, к какому узлу онтологии относится, а узел — свои
+  # документы.
+  - forward: { kind: documents, frontmatter_field: topic,  target: topics }
+    reverse: { kind: topics,    body_section: "Документы", action: append_slug }
+
+  # Иерархия онтологии.
+  - forward: { kind: topics,    frontmatter_field: parent_topic, target: topics }
+    reverse: { kind: topics,    body_section: "Подразделы",       action: append_slug }
+
+  # Исследование ссылается на документ-источник.
+  - forward: { kind: studies,   frontmatter_field: source_document,
+               target: documents }
+    reverse: { kind: documents, body_section: "Исследования", action: append_slug }
+
+  # Тип неэффективности ссылается на документ, где он определён.
+  - forward: { kind: inefficiency_types, frontmatter_field: source_document,
+               target: documents }
+    reverse: { kind: documents, body_section: "Определяет", action: append_slug }
+
+# Термины — терминальная сущность: глоссарий это справочник, обратные ссылки
+# на него не пишутся (иначе каждая страница термина превратилась бы в свалку
+# упоминаний).
+terminal_targets: [terms]

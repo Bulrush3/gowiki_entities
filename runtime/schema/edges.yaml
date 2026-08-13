@@ -1,0 +1,192 @@
+# edges.yaml — Контракт связей графа.
+#
+# Каждый тип связи объявляет:
+#   endpoints   { from: <вид>, to: <вид> }  — '*' означает «любой вид»
+#   direction   directed | symmetric        — симметричные хранятся один раз,
+#                                             концы сортируются
+#   workflow    кто эту связь порождает:
+#                 parse      — детерминированно из шаблона отчёта
+#                 llm        — предложено моделью (нужны confidence + evidence)
+#                 reference  — справочный слой (глоссарий, методологии)
+#                 provenance — принадлежность онтологии
+#                 citation   — библиографическая ссылка
+#   attributes  схема полей записи сверх from/to/type
+#
+# Где физически лежит каждый тип — задаётся в conventions.yaml::edge_storage.
+#
+# ---------------------------------------------------------------------------
+# Разделение parse / llm сделано намеренно: по полю workflow всегда видно,
+# получена связь разбором формы или предложена моделью. Для внутреннего аудита
+# это существенно — «так решила модель» плохой аргумент, а связи из parse
+# воспроизводимы и проверяемы. Поэтому confidence + evidence обязательны
+# только там, где связь выведена, а не прочитана.
+# ---------------------------------------------------------------------------
+
+
+# ===========================================================================
+# ОТЧЁТНЫЙ СЛОЙ — достаётся из шаблона отчёта детерминированно
+# ===========================================================================
+
+contains:
+  # Документ содержит блок-исследование. В базе встречается до 4 в одном файле.
+  endpoints: { from: documents, to: studies }
+  direction: directed
+  workflow:  parse
+  attributes:
+    evidence: { type: str }
+
+investigates:
+  # Исследование изучает процесс. У одного процесса может быть несколько
+  # исследований — повторные проверки (например, один процесс проверялся 5 раз).
+  endpoints: { from: studies, to: processes }
+  direction: directed
+  workflow:  parse
+  attributes:
+    evidence: { type: str }
+
+uses_data_source:
+  # Раздел «2. Источники данных»: АС и реплики, из которых брали логи.
+  endpoints: { from: studies, to: data_sources }
+  direction: directed
+  workflow:  parse
+  attributes:
+    evidence: { type: str }
+
+uses_tool:
+  # Поле «Инструменты» раздела «4. Исследование».
+  endpoints: { from: studies, to: tools }
+  direction: directed
+  workflow:  parse
+  attributes:
+    evidence: { type: str }
+
+reveals:
+  # Поле «Типы отклонений»: что именно нашли в этом исследовании.
+  endpoints: { from: studies, to: findings }
+  direction: directed
+  workflow:  parse
+  attributes:
+    evidence: { type: str }
+
+affects:
+  # Находка относится к процессу. Дублирует путь studies→processes намеренно:
+  # позволяет спросить «что находили в процессе X» одним шагом по графу.
+  endpoints: { from: findings, to: processes }
+  direction: directed
+  workflow:  parse
+  attributes:
+    evidence: { type: str }
+
+
+# ===========================================================================
+# МОСТ МЕЖДУ СЛОЯМИ
+# ===========================================================================
+
+classified_as:
+  # Конкретная находка аудита → тип неэффективности из методологии.
+  # Ключевая связь модели: без неё нельзя агрегировать («в каких процессах
+  # встречалась зацикленность»), потому что текст каждой находки уникален.
+  # Выводится моделью, поэтому обоснование обязательно.
+  endpoints: { from: findings, to: inefficiency_types }
+  direction: directed
+  workflow:  llm
+  attributes:
+    confidence: { type: enum, values: [high, medium, low], required: true }
+    evidence:   { type: str, required: true }
+
+
+# ===========================================================================
+# СПРАВОЧНЫЙ СЛОЙ
+# ===========================================================================
+
+defines:
+  # Документ даёт определение термина (глоссарий, методологические документы).
+  endpoints: { from: documents, to: terms }
+  direction: directed
+  workflow:  reference
+  attributes:
+    evidence: { type: str }
+
+describes:
+  # Документ описывает инструмент, метод или методологию — раздел
+  # «Описание инструментов» и подобные.
+  endpoints: { from: documents, to: '*' }
+  direction: directed
+  workflow:  reference
+  attributes:
+    evidence: { type: str }
+
+detected_by:
+  # Каким методом выявляется данный тип неэффективности.
+  # Связь берётся из методологии и глоссария, а не из отчётов: в отчётах
+  # методы почти не упоминаются.
+  endpoints: { from: inefficiency_types, to: methods }
+  direction: directed
+  workflow:  reference
+  attributes:
+    confidence: { type: enum, values: [high, medium, low], required: true }
+    evidence:   { type: str, required: true }
+
+related_term:
+  # Смысловая близость терминов глоссария.
+  endpoints: { from: terms, to: terms }
+  direction: symmetric
+  workflow:  llm
+  attributes:
+    confidence: { type: enum, values: [high, medium, low], required: true }
+    evidence:   { type: str, required: true }
+
+similar_to:
+  # Похожие процессы. Нужна для сценария «эксперт столкнулся с новым процессом
+  # и хочет понять, что находили в похожих».
+  endpoints: { from: processes, to: processes }
+  direction: symmetric
+  workflow:  llm
+  attributes:
+    confidence: { type: enum, values: [high, medium, low], required: true }
+    evidence:   { type: str, required: true }
+
+
+# ===========================================================================
+# ОНТОЛОГИЯ
+# ===========================================================================
+
+belongs_to:
+  # Сущность относится к узлу онтологии. Для документов берётся из имени файла.
+  endpoints: { from: '*', to: topics }
+  direction: directed
+  workflow:  provenance
+  attributes:
+    evidence: { type: str }
+
+part_of:
+  # Иерархия онтологии: дочерний узел → родительский.
+  endpoints: { from: topics, to: topics }
+  direction: directed
+  workflow:  provenance
+  attributes:
+    evidence: { type: str }
+
+derived_from:
+  # Общая связь происхождения: сущность получена из документа.
+  endpoints: { from: '*', to: '*' }
+  direction: directed
+  workflow:  provenance
+  attributes:
+    evidence: { type: str }
+
+
+# ===========================================================================
+# БИБЛИОГРАФИЯ
+# ===========================================================================
+
+cites:
+  # Во внутренней базе ссылок между документами почти нет — тип сохранён
+  # ради внешнего контура (научные статьи) и потому, что на его атрибуты
+  # опирается runtime/loader.py::CITATION_SOURCES.
+  endpoints: { from: documents, to: documents }
+  direction: directed
+  workflow:  citation
+  attributes:
+    source: { type: enum, values: [semantic_scholar, parsed_bib, manual], required: true }
+    date:   { type: date }

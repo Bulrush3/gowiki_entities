@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gowiki — интерактивный граф знаний</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08111f;
+      --panel: rgba(13, 26, 45, .94);
+      --line: #263b57;
+      --text: #e7eef8;
+      --muted: #8fa3bc;
+      --accent: #67e8f9;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: var(--bg); color: var(--text); font: 14px/1.45 Inter, system-ui, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; }
+    canvas.dragging { cursor: grabbing; }
+    .topbar {
+      position: fixed; z-index: 5; top: 16px; left: 16px; right: 332px;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 10px; border: 1px solid var(--line); border-radius: 14px;
+      background: var(--panel); backdrop-filter: blur(14px); box-shadow: 0 14px 40px #0006;
+    }
+    .brand { padding: 0 8px; font-weight: 750; letter-spacing: .02em; }
+    .brand span { color: var(--accent); }
+    input, select, button {
+      min-height: 36px; border: 1px solid var(--line); border-radius: 9px;
+      background: #101f34; color: var(--text); padding: 7px 10px; font: inherit;
+    }
+    input { width: min(300px, 38vw); }
+    button { cursor: pointer; }
+    button:hover { border-color: #4e739c; background: #162b47; }
+    .sidebar {
+      position: fixed; z-index: 6; top: 16px; right: 16px; bottom: 16px; width: 300px;
+      overflow: auto; padding: 18px; border: 1px solid var(--line); border-radius: 14px;
+      background: var(--panel); backdrop-filter: blur(14px); box-shadow: 0 14px 40px #0006;
+    }
+    .sidebar h1 { margin: 0 0 4px; font-size: 18px; }
+    .sidebar h2 { margin: 22px 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .muted { color: var(--muted); }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 14px; }
+    .stat { padding: 9px 6px; border: 1px solid var(--line); border-radius: 9px; text-align: center; background: #0b192b; }
+    .stat b { display: block; font-size: 18px; color: var(--accent); }
+    .filters { display: grid; gap: 5px; }
+    .filter { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+    .filter input { width: auto; min-height: auto; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+    .badge { display: inline-block; padding: 3px 7px; border-radius: 999px; background: #18304e; color: #bdd2e9; font-size: 12px; }
+    .detail-title { margin-top: 6px; font-size: 18px; overflow-wrap: anywhere; }
+    .description { margin: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .relations { display: grid; gap: 7px; }
+    .relation { padding: 8px; border-left: 3px solid #466b91; background: #0b192b; border-radius: 4px 8px 8px 4px; overflow-wrap: anywhere; }
+    .path { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; color: #a8bad0; }
+    .hint { position: fixed; z-index: 4; left: 20px; bottom: 16px; color: var(--muted); pointer-events: none; }
+    .empty { position: fixed; inset: 0; display: none; place-items: center; color: var(--muted); font-size: 18px; }
+    @media (max-width: 800px) {
+      .topbar { right: 16px; }
+      .sidebar { top: auto; height: 42vh; width: auto; left: 16px; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="graph" aria-label="Интерактивный граф корпоративных знаний"></canvas>
+  <div class="topbar">
+    <div class="brand"><span>go</span>wiki graph</div>
+    <input id="search" type="search" placeholder="Найти карточку или сущность…" autocomplete="off">
+    <span id="matchCount" class="muted"></span>
+    <select id="focusDepth" aria-label="Срез по запросу">
+      <option value="-1">Весь граф</option>
+      <option value="0">Только найденное</option>
+      <option value="1" selected>Найденное + 1 переход</option>
+      <option value="2">Найденное + 2 перехода</option>
+    </select>
+    <select id="relationFilter" aria-label="Фильтр отношений"><option value="">Все отношения</option></select>
+    <button id="fit" type="button">Вместить</button>
+    <button id="reset" type="button">Сбросить</button>
+  </div>
+  <aside class="sidebar">
+    <h1>Корпоративный граф</h1>
+    <div class="muted" id="generated"></div>
+    <div class="stats">
+      <div class="stat"><b id="nodeCount">0</b>узлов</div>
+      <div class="stat"><b id="linkCount">0</b>связей</div>
+      <div class="stat"><b id="visibleCount">0</b>видно</div>
+    </div>
+    <h2>Типы сущностей</h2>
+    <div class="filters" id="typeFilters"></div>
+    <h2>Выбранный узел</h2>
+    <div id="details" class="muted">Нажмите на узел, чтобы увидеть атрибуты и связи.</div>
+  </aside>
+  <div class="hint">Колесо — масштаб · перетаскивание фона — панорама · узел можно перемещать</div>
+  <div class="empty" id="empty">В каноническом ядре пока нет сущностей.</div>
+  <script>
+    "use strict";
+    const DATA = __GRAPH_DATA__;
+    const COLORS = {
+      // Отчётный слой
+      documents: "#f8c85a", studies: "#4e9cff", processes: "#38bdf8",
+      findings: "#fb7185", data_sources: "#34d399", tools: "#a3e635",
+      // Справочный слой
+      terms: "#94a3b8", inefficiency_types: "#fb923c", methods: "#c084fc",
+      methodologies: "#f472b6", topics: "#67e8f9", procedures: "#facc15",
+      unknown: "#64748b"
+    };
+    const TYPE_LABELS = {
+      documents: "документы", studies: "исследования", processes: "процессы",
+      findings: "находки", data_sources: "источники данных", tools: "инструменты",
+      terms: "термины", inefficiency_types: "типы неэффективностей",
+      methods: "методы", methodologies: "методологии", topics: "разделы онтологии",
+      procedures: "регламенты"
+    };
+    const canvas = document.getElementById("graph");
+    const ctx = canvas.getContext("2d");
+    const nodes = DATA.nodes.map((node, index) => ({...node, index, x: 0, y: 0, vx: 0, vy: 0, fixed: false}));
+    const nodeById = new Map(nodes.map(node => [node.id, node]));
+    const links = DATA.links.filter(link => nodeById.has(link.from) && nodeById.has(link.to))
+      .map(link => ({...link, source: nodeById.get(link.from), target: nodeById.get(link.to)}));
+    const types = [...new Set(nodes.map(node => node.type))].sort();
+    const visibleTypes = new Set(types);
+    let relationType = "";
+    let focusDepth = 1;
+    let focusSet = null;
+    let selected = null;
+    let hovered = null;
+    let query = "";
+    let queryTerms = [];
+    let transform = {x: 0, y: 0, k: 1};
+    let alpha = 1;
+    let pointer = null;
+    let width = 0;
+    let height = 0;
+    let frameRequested = false;
+
+    // Искать только по названию мало: у признаков редизайна слово
+    // «редизайн» стоит в теге и в определении, а не в имени узла.
+    function nodeText(node) {
+      return node.search || `${node.label} ${node.id}`.toLowerCase();
+    }
+
+    // Поиск по подстроке на русском почти не работает: «зацикливания» не
+    // находит «зацикленность», хотя это одно и то же. Отрезаем окончания и
+    // сравниваем основы — так запрос находит слово в любой форме.
+    const RU_ENDINGS = ["иями","ями","ами","ией","ется","ются","ого","его","ому","ему",
+      "ыми","ими","ать","ять","еть","ить","ует","ают","яют","ия","ие","ые","ий","ый",
+      "ой","ым","им","ом","их","ых","ую","юю","ая","яя","ое","ее","ов","ев","ах","ях",
+      "ам","ям","ем","ью","ет","ут","ют","ит","ат","ят","ли","ла","ло",
+      "а","я","о","е","ы","и","у","ю","ь"];
+    function stemWord(word) {
+      if (!/[а-яё]/.test(word)) return word;
+      for (const ending of RU_ENDINGS) {
+        if (word.length - ending.length >= 3 && word.endsWith(ending)) {
+          return word.slice(0, word.length - ending.length);
+        }
+      }
+      return word;
+    }
+    function tokenize(text) {
+      return (String(text || "").toLowerCase().match(/[0-9a-zа-яё]+/g) || []).map(stemWord);
+    }
+    function nodeMatches(node, terms) {
+      if (!terms.length) return true;
+      if (!node.tokens) node.tokens = tokenize(nodeText(node));
+      // Совпадение по основе: достаточно, чтобы одна основа была началом другой.
+      return terms.every(term =>
+        node.tokens.some(token => token.startsWith(term) || term.startsWith(token)));
+    }
+
+    function hash(text) {
+      let value = 2166136261;
+      for (const char of text) value = Math.imul(value ^ char.charCodeAt(0), 16777619);
+      return value >>> 0;
+    }
+
+    function initializePositions() {
+      const typeIndex = new Map(types.map((type, index) => [type, index]));
+      nodes.forEach((node, index) => {
+        const groupAngle = (typeIndex.get(node.type) / Math.max(types.length, 1)) * Math.PI * 2;
+        const jitter = ((hash(node.id) % 1000) / 1000 - .5) * 1.1;
+        const radius = 140 + 24 * Math.sqrt(index + 1);
+        node.x = Math.cos(groupAngle + jitter) * radius;
+        node.y = Math.sin(groupAngle + jitter) * radius;
+      });
+    }
+
+    function resize() {
+      const ratio = window.devicePixelRatio || 1;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      requestDraw();
+    }
+
+    // Срез строится от результатов поиска, а не от заранее выбранного узла:
+    // пользователь задаёт вопрос словами, а не идентификатором сущности.
+    function rebuildFocus() {
+      if (!query || focusDepth < 0) { focusSet = null; return; }
+      const matched = nodes.filter(node => nodeMatches(node, queryTerms));
+      const reachable = new Set(matched.map(node => node.id));
+      let frontier = [...reachable];
+      for (let step = 0; step < focusDepth; step++) {
+        const next = [];
+        links.forEach(link => {
+          if (reachable.has(link.from) && !reachable.has(link.to)) {
+            reachable.add(link.to); next.push(link.to);
+          } else if (reachable.has(link.to) && !reachable.has(link.from)) {
+            reachable.add(link.from); next.push(link.from);
+          }
+        });
+        frontier = next;
+        if (!frontier.length) break;
+      }
+      focusSet = reachable;
+    }
+
+    function isNodeVisible(node) {
+      if (!visibleTypes.has(node.type)) return false;
+      return !focusSet || focusSet.has(node.id);
+    }
+
+    function isLinkVisible(link) {
+      return isNodeVisible(link.source) && isNodeVisible(link.target) && (!relationType || link.type === relationType);
+    }
+
+    function screenPoint(node) {
+      return {x: node.x * transform.k + transform.x, y: node.y * transform.k + transform.y};
+    }
+
+    function worldPoint(x, y) {
+      return {x: (x - transform.x) / transform.k, y: (y - transform.y) / transform.k};
+    }
+
+    function nodeRadius(node) {
+      const degree = links.reduce((count, link) => count + (link.source === node || link.target === node ? 1 : 0), 0);
+      return 7 + Math.min(7, Math.sqrt(degree) * 1.8);
+    }
+
+    function simulate() {
+      if (alpha < .012) return;
+      const active = nodes.filter(isNodeVisible);
+      const pairLimit = active.length <= 260 ? active.length : 36;
+      for (let i = 0; i < active.length; i++) {
+        const a = active[i];
+        for (let offset = 1; offset < pairLimit; offset++) {
+          const j = active.length <= 260 ? i + offset : (i + offset * 17) % active.length;
+          if (j >= active.length || j === i) continue;
+          const b = active[j];
+          let dx = a.x - b.x;
+          let dy = a.y - b.y;
+          const distance2 = Math.max(dx * dx + dy * dy, 80);
+          const force = 950 / distance2 * alpha;
+          const distance = Math.sqrt(distance2);
+          dx /= distance; dy /= distance;
+          a.vx += dx * force; a.vy += dy * force;
+          b.vx -= dx * force; b.vy -= dy * force;
+        }
+      }
+      links.filter(isLinkVisible).forEach(link => {
+        const dx = link.target.x - link.source.x;
+        const dy = link.target.y - link.source.y;
+        const distance = Math.max(Math.sqrt(dx * dx + dy * dy), 1);
+        const desired = 95;
+        const force = (distance - desired) * .0045 * alpha;
+        const fx = dx / distance * force;
+        const fy = dy / distance * force;
+        link.source.vx += fx; link.source.vy += fy;
+        link.target.vx -= fx; link.target.vy -= fy;
+      });
+      active.forEach(node => {
+        if (node.fixed) { node.vx = 0; node.vy = 0; return; }
+        node.vx += -node.x * .0007 * alpha;
+        node.vy += -node.y * .0007 * alpha;
+        node.vx *= .86; node.vy *= .86;
+        node.x += node.vx; node.y += node.vy;
+      });
+      alpha *= .982;
+    }
+
+    function drawArrow(link) {
+      const a = screenPoint(link.source);
+      const b = screenPoint(link.target);
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const length = Math.max(Math.sqrt(dx * dx + dy * dy), 1);
+      const ux = dx / length;
+      const uy = dy / length;
+      const endRadius = nodeRadius(link.target) * transform.k + 3;
+      const ex = b.x - ux * endRadius;
+      const ey = b.y - uy * endRadius;
+      ctx.strokeStyle = link.derived ? "#67e8f999" : "#58708c80";
+      ctx.lineWidth = link.derived ? 1.8 : 1.2;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(ex, ey); ctx.stroke();
+      const size = 5;
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - ux * size - uy * size * .7, ey - uy * size + ux * size * .7);
+      ctx.lineTo(ex - ux * size + uy * size * .7, ey - uy * size - ux * size * .7);
+      ctx.closePath(); ctx.fill();
+      if (transform.k > .85) {
+        ctx.font = "11px system-ui";
+        ctx.fillStyle = "#8fa3bc";
+        ctx.textAlign = "center";
+        ctx.fillText(link.type, (a.x + b.x) / 2, (a.y + b.y) / 2 - 4);
+      }
+    }
+
+    function draw() {
+      frameRequested = false;
+      ctx.clearRect(0, 0, width, height);
+      simulate();
+      links.filter(isLinkVisible).forEach(drawArrow);
+      nodes.filter(isNodeVisible).forEach(node => {
+        const point = screenPoint(node);
+        const radius = nodeRadius(node) * Math.max(.75, Math.min(1.35, transform.k));
+        const matches = !queryTerms.length || nodeMatches(node, queryTerms);
+        ctx.globalAlpha = matches ? 1 : .18;
+        ctx.fillStyle = COLORS[node.type] || COLORS.unknown;
+        ctx.shadowColor = selected === node ? "#ffffff" : COLORS[node.type] || COLORS.unknown;
+        ctx.shadowBlur = selected === node ? 18 : hovered === node ? 12 : 4;
+        ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        if (selected === node) {
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(point.x, point.y, radius + 4, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (transform.k > .58 || selected === node || hovered === node || (query && matches)) {
+          ctx.font = selected === node ? "600 12px system-ui" : "11px system-ui";
+          ctx.fillStyle = "#e7eef8";
+          ctx.textAlign = "center";
+          const label = node.label.length > 34 ? `${node.label.slice(0, 32)}…` : node.label;
+          ctx.fillText(label, point.x, point.y + radius + 15);
+        }
+        ctx.globalAlpha = 1;
+      });
+      document.getElementById("visibleCount").textContent = nodes.filter(isNodeVisible).length;
+      if (alpha >= .012) requestDraw();
+    }
+
+    function requestDraw() {
+      if (!frameRequested) {
+        frameRequested = true;
+        requestAnimationFrame(draw);
+      }
+    }
+
+    function hitNode(x, y) {
+      for (let index = nodes.length - 1; index >= 0; index--) {
+        const node = nodes[index];
+        if (!isNodeVisible(node)) continue;
+        const point = screenPoint(node);
+        const radius = nodeRadius(node) * Math.max(.8, transform.k) + 7;
+        if ((point.x - x) ** 2 + (point.y - y) ** 2 <= radius ** 2) return node;
+      }
+      return null;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    }
+
+    function showDetails(node) {
+      selected = node;
+      const panel = document.getElementById("details");
+      if (!node) {
+        panel.className = "muted";
+        panel.textContent = "Нажмите на узел, чтобы увидеть атрибуты и связи.";
+        return;
+      }
+      const adjacent = links.filter(link => link.source === node || link.target === node);
+      const relationHtml = adjacent.length ? adjacent.map(link => {
+        const direction = link.source === node ? "→" : "←";
+        const other = link.source === node ? link.target : link.source;
+        return `<div class="relation"><b>${escapeHtml(link.type)}</b> ${direction} ${escapeHtml(other.label)}<br><span class="muted">${escapeHtml(link.evidence || "")}</span></div>`;
+      }).join("") : '<div class="muted">Связей нет.</div>';
+      panel.className = "";
+      panel.innerHTML = `
+        <span class="badge">${escapeHtml(node.type)}</span>
+        <div class="detail-title">${escapeHtml(node.label)}</div>
+        <div class="path">${escapeHtml(node.id)}</div>
+        <div class="description">${escapeHtml(node.description || "Описание отсутствует.")}</div>
+        ${node.path ? `<div class="path">${escapeHtml(node.path)}</div>` : ""}
+        <h2>Связи (${adjacent.length})</h2><div class="relations">${relationHtml}</div>`;
+      requestDraw();
+    }
+
+    function fitGraph() {
+      const active = nodes.filter(isNodeVisible);
+      if (!active.length) return;
+      const xs = active.map(node => node.x);
+      const ys = active.map(node => node.y);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const availableWidth = Math.max(200, width - (width > 800 ? 380 : 40));
+      const availableHeight = Math.max(200, height - (width > 800 ? 80 : height * .45));
+      transform.k = Math.max(.15, Math.min(2.5, .86 * Math.min(availableWidth / Math.max(maxX - minX, 100), availableHeight / Math.max(maxY - minY, 100))));
+      transform.x = availableWidth / 2 - (minX + maxX) / 2 * transform.k + 16;
+      transform.y = availableHeight / 2 - (minY + maxY) / 2 * transform.k + 16;
+      requestDraw();
+    }
+
+    function buildControls() {
+      document.getElementById("nodeCount").textContent = nodes.length;
+      document.getElementById("linkCount").textContent = links.length;
+      document.getElementById("generated").textContent = `Обновлён: ${new Date(DATA.generated_at).toLocaleString("ru-RU")}`;
+      document.getElementById("empty").style.display = nodes.length ? "none" : "grid";
+      const filters = document.getElementById("typeFilters");
+      types.forEach(type => {
+        const count = nodes.filter(node => node.type === type).length;
+        const label = document.createElement("label");
+        label.className = "filter";
+        const caption = TYPE_LABELS[type] || type;
+        label.innerHTML = `<input type="checkbox" checked><span class="dot" style="background:${COLORS[type] || COLORS.unknown}"></span><span>${escapeHtml(caption)} <span class="muted">(${count})</span></span>`;
+        label.querySelector("input").addEventListener("change", event => {
+          event.target.checked ? visibleTypes.add(type) : visibleTypes.delete(type);
+          alpha = .35; requestDraw();
+        });
+        filters.appendChild(label);
+      });
+      const relationSelect = document.getElementById("relationFilter");
+      [...new Set(links.map(link => link.type))].sort().forEach(type => {
+        const option = document.createElement("option");
+        option.value = type; option.textContent = type;
+        relationSelect.appendChild(option);
+      });
+      relationSelect.addEventListener("change", event => { relationType = event.target.value; alpha = .25; requestDraw(); });
+    }
+
+    canvas.addEventListener("pointerdown", event => {
+      canvas.setPointerCapture(event.pointerId);
+      const node = hitNode(event.clientX, event.clientY);
+      pointer = {x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, node};
+      if (node) node.fixed = true;
+      canvas.classList.add("dragging");
+    });
+    canvas.addEventListener("pointermove", event => {
+      hovered = hitNode(event.clientX, event.clientY);
+      canvas.style.cursor = hovered ? "pointer" : pointer ? "grabbing" : "grab";
+      if (!pointer) { requestDraw(); return; }
+      const dx = event.clientX - pointer.x;
+      const dy = event.clientY - pointer.y;
+      if (pointer.node) {
+        const world = worldPoint(event.clientX, event.clientY);
+        pointer.node.x = world.x; pointer.node.y = world.y;
+      } else {
+        transform.x += dx; transform.y += dy;
+      }
+      pointer.x = event.clientX; pointer.y = event.clientY;
+      requestDraw();
+    });
+    canvas.addEventListener("pointerup", event => {
+      if (pointer?.node) {
+        pointer.node.fixed = false;
+        if (Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) < 5) showDetails(pointer.node);
+      }
+      pointer = null; canvas.classList.remove("dragging"); alpha = Math.max(alpha, .15); requestDraw();
+    });
+    canvas.addEventListener("wheel", event => {
+      event.preventDefault();
+      const before = worldPoint(event.clientX, event.clientY);
+      const factor = Math.exp(-event.deltaY * .0012);
+      transform.k = Math.max(.08, Math.min(6, transform.k * factor));
+      transform.x = event.clientX - before.x * transform.k;
+      transform.y = event.clientY - before.y * transform.k;
+      requestDraw();
+    }, {passive: false});
+    canvas.addEventListener("dblclick", fitGraph);
+    document.getElementById("fit").addEventListener("click", fitGraph);
+    document.getElementById("reset").addEventListener("click", () => {
+      visibleTypes.clear(); types.forEach(type => visibleTypes.add(type));
+      document.querySelectorAll('.filter input').forEach(input => { input.checked = true; });
+      document.getElementById("search").value = ""; query = ""; queryTerms = [];
+      focusSet = null; document.getElementById("matchCount").textContent = "";
+      document.getElementById("relationFilter").value = ""; relationType = "";
+      showDetails(null); alpha = .5; fitGraph();
+    });
+    function applyQuery() {
+      queryTerms = tokenize(query);
+      const found = queryTerms.length
+        ? nodes.filter(node => nodeMatches(node, queryTerms)).length : 0;
+      document.getElementById("matchCount").textContent =
+        queryTerms.length ? `найдено: ${found}` : "";
+      rebuildFocus();
+      const match = queryTerms.length && nodes.find(node => nodeMatches(node, queryTerms));
+      if (match) { selected = match; showDetails(match); }
+      alpha = .6;
+      requestDraw();
+      setTimeout(fitGraph, 120);
+    }
+
+    document.getElementById("search").addEventListener("input", event => {
+      query = event.target.value.trim().toLowerCase();
+      applyQuery();
+    });
+    document.getElementById("focusDepth").addEventListener("change", event => {
+      focusDepth = Number(event.target.value);
+      applyQuery();
+    });
+    window.addEventListener("resize", resize);
+
+    initializePositions();
+    buildControls();
+    resize();
+    setTimeout(fitGraph, 350);
+    requestDraw();
+  </script>
+</body>
+</html>
